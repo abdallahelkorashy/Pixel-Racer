@@ -11,8 +11,7 @@ def fill_polygon(fb, points, color):
     # edge table: (y_top, y_bottom, x_at_top, dx/dy) - horizontal edges skipped
     edges = []
     for i in range(n):
-        x0, y0 = points[i]
-        x1, y1 = points[(i + 1) % n]
+        (x0, y0), (x1, y1) = points[i], points[(i + 1) % n]
         if y0 == y1:
             continue
         if y0 > y1:
@@ -24,9 +23,8 @@ def fill_polygon(fb, points, color):
     y_max = min(fb.h - 1, int(math.ceil(max(e[1] for e in edges))))
     for y in range(y_min, y_max + 1):
         yc = y + 0.5                       # sample at the pixel centre
-        xs = [x0 + (yc - ya) * slope
-              for (ya, yb, x0, slope) in edges if ya <= yc < yb]
-        xs.sort()
+        xs = sorted(x0 + (yc - ya) * slope
+                    for ya, yb, x0, slope in edges if ya <= yc < yb)
         for i in range(0, len(xs) - 1, 2):
             xa = int(math.ceil(xs[i] - 0.5))
             xb = int(math.ceil(xs[i + 1] - 0.5)) - 1
