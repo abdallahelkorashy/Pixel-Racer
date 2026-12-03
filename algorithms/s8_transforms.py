@@ -4,9 +4,11 @@ A point is (x, y, 1). compose(A, B, C) = A*B*C, so C is applied first.
 """
 import math
 
+IDENTITY = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
+
 
 def identity():
-    return ((1, 0, 0), (0, 1, 0), (0, 0, 1))
+    return IDENTITY
 
 
 def translate(tx, ty):
@@ -14,8 +16,7 @@ def translate(tx, ty):
 
 
 def scale(sx, sy=None):
-    sy = sx if sy is None else sy
-    return ((sx, 0, 0), (0, sy, 0), (0, 0, 1))
+    return ((sx, 0, 0), (0, sx if sy is None else sy, 0), (0, 0, 1))
 
 
 def rotate(theta):
@@ -32,29 +33,20 @@ def reflect_y_axis():
     return ((-1, 0, 0), (0, 1, 0), (0, 0, 1))
 
 
-def reflect_x_axis():
-    """Mirror up <-> down (y -> -y)."""
-    return ((1, 0, 0), (0, -1, 0), (0, 0, 1))
-
-
 def matmul(a, b):
     return tuple(tuple(sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3))
                  for i in range(3))
 
 
 def compose(*mats):
-    m = identity()
+    m = IDENTITY
     for x in mats:
         m = matmul(m, x)
     return m
 
 
-def rotate_about(theta, cx, cy):
-    """Rotation around a fixed point (cx, cy): T(c) * R * T(-c)."""
-    return compose(translate(cx, cy), rotate(theta), translate(-cx, -cy))
-
-
 def reflect_about_vertical_line(x0):
+    """Mirror around the line x = x0: T(x0) * Reflect * T(-x0)."""
     return compose(translate(x0, 0), reflect_y_axis(), translate(-x0, 0))
 
 
@@ -73,14 +65,8 @@ def shear_framebuffer(fb, k):
     x' = x + k*(y - h/2). Used as the impact 'camera shake'."""
     w, h = fb.w, fb.h
     for y in range(h):
-        s = int(round(k * (y - h / 2)))
-        if s == 0:
-            continue
-        row = fb.data[y * w:(y + 1) * w]
-        if s > 0:
-            s = min(s, w - 1)
-            new = bytes([row[0]]) * s + row[:w - s]
-        else:
-            s = min(-s, w - 1)
-            new = row[s:] + bytes([row[-1]]) * s
-        fb.data[y * w:(y + 1) * w] = new
+        s = max(1 - w, min(w - 1, int(round(k * (y - h / 2)))))
+        if s:                                    # shift the row, filling with its edge pixel
+            row = fb.data[y * w:(y + 1) * w]
+            fb.data[y * w:(y + 1) * w] = (bytes([row[0]]) * s + row[:w - s] if s > 0
+                                          else row[-s:] + bytes([row[-1]]) * -s)
