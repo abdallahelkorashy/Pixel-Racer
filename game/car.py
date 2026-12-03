@@ -1,4 +1,3 @@
-"""Car model: polygons in local space, placed with transformation matrices."""
 import math
 from algorithms.s1_framebuffer import *
 from algorithms.s3_circle import midpoint_circle
@@ -12,34 +11,25 @@ CABIN = [(-6, -4), (2, -4), (5, -2), (5, 2), (2, 4), (-6, 4)]
 SPOILER = [(-14, -7), (-11, -7), (-11, 7), (-14, 7)]
 WHEELS = [(7, -7), (7, 7), (-8, -7), (-8, 7)]
 
-
-def dither(c):
-    """Checker pattern colour used for the see-through ghost car."""
-    return lambda x, y: c if (x + y) & 1 else None
-
+dither = lambda c: lambda x, y: c if (x + y) & 1 else None
 
 def draw_car(fb, x, y, heading, cam, body, cabin, scale_f=1.0, shear_x=0.0,
              pre=None, ghost=False):
-    """Local car space -> Scale -> Shear -> Rotate(heading, about the car
-    centre) -> Translate to world -> (Reflect) -> camera translate."""
     view = compose(translate(-cam[0], -cam[1]), pre or identity())
     M = compose(view, translate(x, y), rotate(heading), scale(scale_f), shear(shear_x, 0))
     col = dither if ghost else (lambda c: c)
-    # Midpoint ellipse: shadow below the car (axis-aligned, sized by heading)
     if not ghost:
         sx, sy = apply(view, (x + 3, y + 4))
         c, s = abs(math.cos(heading)), abs(math.sin(heading))
         midpoint_ellipse(fb, sx, sy, (14 * c + 8 * s) * scale_f, (14 * s + 8 * c) * scale_f,
                          SHADOW, filled=True)
-    # Midpoint circle: wheels
     for w in WHEELS:
         px, py = apply(M, w)
         midpoint_circle(fb, px, py, 3 * scale_f, col(BLACK), filled=True)
         if not ghost:
             fb.put_pixel(int(round(px)), int(round(py)), LGRAY)
-    # Scan-line fill: car body polygons
     for pts, c in ((SPOILER, BLACK), (BODY, body), (STRIPE, WHITE), (CABIN, cabin)):
         fill_polygon(fb, apply_all(M, pts), col(c))
-    if not ghost:                       # headlights
+    if not ghost:
         for px, py in (apply(M, (12, -3)), apply(M, (12, 3))):
             fb.put_pixel(int(round(px)), int(round(py)), YELLOW)
