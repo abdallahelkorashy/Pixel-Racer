@@ -1,5 +1,3 @@
-"""Optional: render an autopilot demo to demo.mp4 + screenshots (needs ffmpeg).
-Usage: python record_demo.py [seconds]"""
 import os, subprocess, sys
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
