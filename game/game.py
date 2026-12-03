@@ -1,4 +1,3 @@
-"""Game state, physics, rendering order."""
 import math
 from collections import deque
 from algorithms.s1_framebuffer import *
@@ -12,26 +11,19 @@ from game.car import draw_car
 from game.hud import draw_hud
 from game.minimap import build_minimap_layer, draw_minimap, MW, MH
 
-
 class Input:
     def __init__(self, up=False, down=False, left=False, right=False):
         self.up, self.down, self.left, self.right = up, down, left, right
 
-
 PAD_SHAPE_BASE = [(-12, -9), (12, -9), (12, 9), (-12, 9)]
 PAD_SHAPE_ARROW = [(-8, -7), (0, -7), (6, 0), (0, 7), (-8, 7), (-2, 0)]
 PAD_T = [0.9, -1.2, -2.6, -4.0]
-OBSTACLES = [  # (t, lane offset, kind)
-    (0.35, 0.6, "oil"), (-0.5, 0.0, "bomb"), (-0.9, -0.55, "oil"), (-1.8, 0.35, "bomb"),
-    (-2.0, -0.6, "bomb"), (-2.9, 0.5, "oil"), (-3.3, -0.4, "bomb"), (-3.8, 0.6, "bomb"),
-    (0.6, -0.5, "bomb"),
-]
-RIVALS = [  # (start t, lane, speed px/s, body, cabin)
-    (math.pi / 2 - 0.35, 0.45, 70, PINK, WHITE),
-    (math.pi / 2 - 0.8, -0.45, 80, BLUE, CYAN),
-    (math.pi / 2 - 1.3, 0.0, 64, GRASS2, WHITE),
-]
-
+OBSTACLES = [(0.35, 0.6, "oil"), (-0.5, 0.0, "bomb"), (-0.9, -0.55, "oil"),
+             (-1.8, 0.35, "bomb"), (-2.0, -0.6, "bomb"), (-2.9, 0.5, "oil"),
+             (-3.3, -0.4, "bomb"), (-3.8, 0.6, "bomb"), (0.6, -0.5, "bomb")]
+RIVALS = [(math.pi / 2 - 0.35, 0.45, 70, PINK, WHITE),
+          (math.pi / 2 - 0.8, -0.45, 80, BLUE, CYAN),
+          (math.pi / 2 - 1.3, 0.0, 64, GRASS2, WHITE)]
 
 class Game:
     LAPS = 3
@@ -47,8 +39,7 @@ class Game:
 
     def reset(self):
         self.x, self.y, self.heading, self.v = CX - 70, CY + MID[1], 0.0, 0.0
-        self.boost_t = self.spin_t = self.shake_t = 0.0
-        self.pad_cd = self.oil_cd = self.hit_cd = 0.0
+        self.boost_t = self.spin_t = self.shake_t = self.pad_cd = self.oil_cd = self.hit_cd = 0.0
         self.car_scale = 1.0
         self.clock = self.race_time = self.dist = 0.0
         self.laps_done = self.pads_hit = self.bombs_hit = 0
@@ -56,11 +47,9 @@ class Game:
         self.skids = deque(maxlen=260)
         self.obstacles = [dict(x=track_point(t, o)[0], y=track_point(t, o)[1], kind=k,
                                r=9 if k == "oil" else 6, alive=True) for t, o, k in OBSTACLES]
-        self.rivals = []
-        for t, lane, spd, body, cabin in RIVALS:
-            px, py = track_point(t, lane)
-            self.rivals.append(dict(t=t, lane=lane, w=spd / 200.0, body=body, cabin=cabin,
-                                    x=px, y=py, h=track_heading(t, lane)))
+        self.rivals = [dict(t=t, lane=lane, w=spd / 200.0, body=body, cabin=cabin,
+                            x=track_point(t, lane)[0], y=track_point(t, lane)[1],
+                            h=track_heading(t, lane)) for t, lane, spd, body, cabin in RIVALS]
         self.cam = (0, 0)
         self.update_cam()
 
@@ -95,11 +84,10 @@ class Game:
         if self.finished:
             thr, brk, steer = 0.0, 0.5, 0.0
         road = on_road(self.x, self.y)
-        for t in ("boost_t", "pad_cd", "oil_cd", "hit_cd", "shake_t"):    # tick timers down
+        for t in ("boost_t", "pad_cd", "oil_cd", "hit_cd", "shake_t"):
             setattr(self, t, max(0.0, getattr(self, t) - dt))
         skidding = False
-
-        if self.spin_t > 0:                       # oil: lose control and spin
+        if self.spin_t > 0:
             self.spin_t -= dt
             self.heading += 7.0 * dt
             self.v *= (1 - 0.9 * dt)
@@ -119,43 +107,37 @@ class Game:
             if self.v > vmax:
                 self.v = max(vmax, self.v - 260.0 * dt)
             self.v = max(self.v, -40.0)
-            sign = 1 if self.v >= 0 else -1
-            self.heading += steer * 2.6 * min(1.0, abs(self.v) / 45.0) * sign * dt
+            self.heading += steer * 2.6 * min(1.0, abs(self.v) / 45.0) \
+                * (1 if self.v >= 0 else -1) * dt
             if steer and self.v > 85:
                 skidding = True
-
-        # Translation along the heading every frame
         px = self.x
         self.x, self.y = apply(translate(math.cos(self.heading) * self.v * dt,
                                          math.sin(self.heading) * self.v * dt), (self.x, self.y))
         if self.v > 0:
             self.dist += self.v * dt
         cx, cy = min(max(self.x, 12), WORLD_W - 12), min(max(self.y, 12), WORLD_H - 12)
-        if (cx, cy) != (self.x, self.y):          # hit the outer wall
+        if (cx, cy) != (self.x, self.y):
             self.x, self.y = cx, cy
             if abs(self.v) > 40 and self.hit_cd <= 0:
                 self.impact(0.8)
                 self.hit_cd = 0.5
             self.v *= 0.5
-
-        # laps: half-way flag at the top, count when crossing the line at the bottom
         if px > CX >= self.x and self.y < CY:
             self.half = True
         if px < CX <= self.x and self.y > CY and self.half and not self.finished:
             self.laps_done += 1
             self.half = False
             self.finished = self.laps_done >= self.LAPS
-
-        for t in PAD_T:                           # boost pads
+        for t in PAD_T:
             bx, by = track_point(t, 0.0)
             if self.pad_cd <= 0 and math.hypot(self.x - bx, self.y - by) < 13:
                 self.boost_t, self.pad_cd = self.BOOST_TIME, 0.8
                 self.v = max(self.v, self.MAXV)
                 self.pads_hit += 1
-        target = 1.25 if self.boost_t > 0 else 1.0     # Scaling for the boost
+        target = 1.25 if self.boost_t > 0 else 1.0
         self.car_scale += (target - self.car_scale) * min(1.0, 8 * dt)
-
-        for o in self.obstacles:                  # obstacles
+        for o in self.obstacles:
             if o["alive"] and math.hypot(self.x - o["x"], self.y - o["y"]) < o["r"] + 6:
                 if o["kind"] == "bomb":
                     o["alive"] = False
@@ -164,8 +146,7 @@ class Game:
                     self.impact()
                 elif self.oil_cd <= 0 and self.spin_t <= 0:
                     self.spin_t, self.oil_cd = 0.9, 1.6
-
-        for r in self.rivals:                     # rivals
+        for r in self.rivals:
             r["t"] -= r["w"] * dt
             r["x"], r["y"] = track_point(r["t"], r["lane"])
             r["h"] = track_heading(r["t"], r["lane"])
@@ -176,29 +157,26 @@ class Game:
                 self.v *= 0.5
                 self.impact(0.7)
                 self.hit_cd = 0.6
-
-        if skidding and abs(self.v) > 20:           # skid marks at the rear wheels
+        if skidding and abs(self.v) > 20:
             R = compose(translate(self.x, self.y), rotate(self.heading))
             self.skids.extend(apply(R, w) for w in ((-8, -7), (-8, 7)))
         self.update_cam()
 
-    # ------------------------------------------------------------ render
     def render(self, fb):
         fb.blit_rows(self.world, int(self.cam[0]), int(self.cam[1]))
         cam = self.cam
         view = translate(-cam[0], -cam[1])
         c, s = abs(math.cos(self.heading)), abs(math.sin(self.heading))
-        for sx, sy in self.skids:                    # Midpoint ellipse: skid marks
+        for sx, sy in self.skids:
             a, b = apply(view, (sx, sy))
             midpoint_ellipse(fb, a, b, 2 if c > s else 1, 1 if c > s else 2, SHADOW, filled=True)
-        # boost pads: scan-line filled polygons, pulsing via Scaling
         pulse = 1.0 + 0.08 * math.sin(self.clock * 8)
         for t in PAD_T:
             bx, by = track_point(t, 0.0)
             M = compose(view, translate(bx, by), rotate(track_heading(t)), scale(pulse))
             fill_polygon(fb, apply_all(M, PAD_SHAPE_BASE), ORANGE)
             fill_polygon(fb, apply_all(M, PAD_SHAPE_ARROW), YELLOW)
-        for o in self.obstacles:                     # Midpoint circle: obstacles
+        for o in self.obstacles:
             if not o["alive"]:
                 continue
             a, b = apply(view, (o["x"], o["y"]))
@@ -216,16 +194,16 @@ class Game:
         for r in self.rivals:
             draw_car(fb, r["x"], r["y"], r["h"], cam, r["body"], r["cabin"])
         lean = 0.35 * (self.shake_t / 0.5) * math.sin(self.shake_t * 45)
-        if self.ghost_on:                            # Reflection: ghost car
+        if self.ghost_on:
             draw_car(fb, self.x, self.y, self.heading, cam, WHITE, CYAN, self.car_scale,
                      pre=reflect_about_vertical_line(CX), ghost=True)
-        if self.boost_t > 0:                         # DDA speed streaks behind the car
+        if self.boost_t > 0:
             back = compose(view, translate(self.x, self.y), rotate(self.heading))
             for off in (-5, -2, 2, 5):
                 dda_line(fb, *apply(back, (-16, off)), *apply(back, (-30 - abs(off) * 3, off)),
                          LGRAY)
         draw_car(fb, self.x, self.y, self.heading, cam, RED, YELLOW, self.car_scale, shear_x=lean)
-        if self.shake_t > 0:                         # Shearing: impact shake on the frame
+        if self.shake_t > 0:
             shear_framebuffer(fb, 0.16 * (self.shake_t / 0.5) * math.sin(self.shake_t * 40))
         draw_hud(fb, self)
         if self.map_on:
