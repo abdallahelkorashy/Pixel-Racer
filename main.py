@@ -13,20 +13,19 @@ SCALE = 2
 
 
 def main():
-    autopilot = "--autopilot" in sys.argv
     pygame.init()
     pygame.display.set_caption("Pixel Racer")
     screen = pygame.display.set_mode((W * SCALE, H * SCALE))
     clock = pygame.time.Clock()
     print("Building track...")
-    game = Game(autopilot=autopilot)
+    game = Game(autopilot="--autopilot" in sys.argv)
     fb = Framebuffer(W, H)
     surf = pygame.image.frombuffer(fb.data, (W, H), "P")
     surf.set_palette(PALETTE)
     running = True
     while running:
         dt = min(clock.tick(60) / 1000.0, 0.05)
-        for e in pygame.event.get():
+        for e in pygame.event.get():                       # Esc quits, G/M/R toggle
             if e.type == pygame.QUIT:
                 running = False
             elif e.type == pygame.KEYDOWN:
@@ -38,10 +37,10 @@ def main():
                     game.map_on = not game.map_on
                 elif e.key == pygame.K_r:
                     game.reset()
-        k = pygame.key.get_pressed()
-        inp = Input(up=k[pygame.K_UP] or k[pygame.K_w], down=k[pygame.K_DOWN] or k[pygame.K_s],
-                    left=k[pygame.K_LEFT] or k[pygame.K_a], right=k[pygame.K_RIGHT] or k[pygame.K_d])
-        game.update(dt, inp)
+        k = pygame.key.get_pressed()                       # arrows or WASD
+        game.update(dt, Input(k[pygame.K_UP] or k[pygame.K_w], k[pygame.K_DOWN] or k[pygame.K_s],
+                              k[pygame.K_LEFT] or k[pygame.K_a],
+                              k[pygame.K_RIGHT] or k[pygame.K_d]))
         game.render(fb)
         screen.blit(pygame.transform.scale(surf.convert(), (W * SCALE, H * SCALE)), (0, 0))
         pygame.display.flip()
