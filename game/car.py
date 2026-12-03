@@ -22,10 +22,9 @@ def draw_car(fb, x, y, heading, cam, body, cabin, scale_f=1.0, shear_x=0.0,
              pre=None, ghost=False):
     """Local car space -> Scale -> Shear -> Rotate(heading, about the car
     centre) -> Translate to world -> (Reflect) -> camera translate."""
-    pre = pre or identity()
-    view = compose(translate(-cam[0], -cam[1]), pre)
+    view = compose(translate(-cam[0], -cam[1]), pre or identity())
     M = compose(view, translate(x, y), rotate(heading), scale(scale_f), shear(shear_x, 0))
-    col = (lambda c: dither(c)) if ghost else (lambda c: c)
+    col = dither if ghost else (lambda c: c)
     # Midpoint ellipse: shadow below the car (axis-aligned, sized by heading)
     if not ghost:
         sx, sy = apply(view, (x + 3, y + 4))
@@ -39,11 +38,8 @@ def draw_car(fb, x, y, heading, cam, body, cabin, scale_f=1.0, shear_x=0.0,
         if not ghost:
             fb.put_pixel(int(round(px)), int(round(py)), LGRAY)
     # Scan-line fill: car body polygons
-    fill_polygon(fb, apply_all(M, SPOILER), col(BLACK))
-    fill_polygon(fb, apply_all(M, BODY), col(body))
-    fill_polygon(fb, apply_all(M, STRIPE), col(WHITE))
-    fill_polygon(fb, apply_all(M, CABIN), col(cabin))
-    if not ghost:
-        for hl in ((12, -3), (12, 3)):
-            px, py = apply(M, hl)
+    for pts, c in ((SPOILER, BLACK), (BODY, body), (STRIPE, WHITE), (CABIN, cabin)):
+        fill_polygon(fb, apply_all(M, pts), col(c))
+    if not ghost:                       # headlights
+        for px, py in (apply(M, (12, -3)), apply(M, (12, 3))):
             fb.put_pixel(int(round(px)), int(round(py)), YELLOW)
