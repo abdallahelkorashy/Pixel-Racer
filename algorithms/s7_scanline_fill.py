@@ -1,14 +1,10 @@
-"""Section 7 - Scan-line polygon fill (even-odd rule)."""
+# Section 7 - scan-line polygon fill (even-odd rule).
 import math
 
-
 def fill_polygon(fb, points, color):
-    """For each scan-line: find where it crosses the polygon edges, sort the
-    crossings, and fill between pairs of them."""
     n = len(points)
     if n < 3:
         return
-    # edge table: (y_top, y_bottom, x_at_top, dx/dy) - horizontal edges skipped
     edges = []
     for i in range(n):
         (x0, y0), (x1, y1) = points[i], points[(i + 1) % n]
@@ -22,9 +18,8 @@ def fill_polygon(fb, points, color):
     y_min = max(0, int(math.floor(min(e[0] for e in edges))))
     y_max = min(fb.h - 1, int(math.ceil(max(e[1] for e in edges))))
     for y in range(y_min, y_max + 1):
-        yc = y + 0.5                       # sample at the pixel centre
-        xs = sorted(x0 + (yc - ya) * slope
-                    for ya, yb, x0, slope in edges if ya <= yc < yb)
+        yc = y + 0.5
+        xs = sorted(x0 + (yc - ya) * s for ya, yb, x0, s in edges if ya <= yc < yb)
         for i in range(0, len(xs) - 1, 2):
             xa = int(math.ceil(xs[i] - 0.5))
             xb = int(math.ceil(xs[i + 1] - 0.5)) - 1
