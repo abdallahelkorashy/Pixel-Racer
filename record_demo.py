@@ -6,12 +6,10 @@ import pygame
 from algorithms.s1_framebuffer import PALETTE, W, H, Framebuffer
 from game.game import Game, Input
 
-SCALE = 2
-secs = float(sys.argv[1]) if len(sys.argv) > 1 else 30
+SCALE, secs = 2, float(sys.argv[1]) if len(sys.argv) > 1 else 30
 pygame.init()
 pygame.display.set_mode((W * SCALE, H * SCALE))
-g = Game(autopilot=True)
-fb = Framebuffer(W, H)
+g, fb = Game(autopilot=True), Framebuffer(W, H)
 surf = pygame.image.frombuffer(fb.data, (W, H), "P")
 surf.set_palette(PALETTE)
 os.makedirs("shots", exist_ok=True)
