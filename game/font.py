@@ -1,4 +1,3 @@
-"""Tiny 3x5 pixel font. Text is drawn with put_pixel like everything else."""
 G = {
  'A': (2,5,7,5,5), 'B': (6,5,6,5,6), 'C': (3,4,4,4,3), 'D': (6,5,5,5,6), 'E': (7,4,6,4,7),
  'F': (7,4,6,4,4), 'G': (3,4,5,5,3), 'H': (5,5,7,5,5), 'I': (7,2,2,2,7), 'J': (1,1,1,5,2),
@@ -11,10 +10,8 @@ G = {
  '.': (0,0,0,0,2), '=': (0,7,0,7,0), ' ': (0,0,0,0,0),
 }
 
-
 def text_width(text, scale=1):
     return len(text) * 4 * scale - scale
-
 
 def draw_text(fb, x, y, text, color, scale=1, shadow=None):
     for ch in str(text).upper():
